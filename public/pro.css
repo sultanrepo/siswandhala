@@ -47,3 +47,12 @@ main a{color:var(--primary)}main a.menu{color:var(--ink)}
 .tabs a.on:nth-child(n){color:var(--navy)}
 .tabs a i,.tabs a.on i{background:transparent;color:inherit;transform:none;box-shadow:none}
 .tabs a.on i{background:#e5ebf8}
+
+.go{margin:.6rem 0 0;font-size:1.3rem;font-weight:800}.go:empty,.fresh:empty{display:none}
+.fresh{margin:.2rem 0 0;font-size:.8rem}
+#detail{display:inline-block;margin-top:.7rem;padding:.25rem .75rem;border:1px solid currentColor;border-radius:99px;font-weight:700;opacity:1}
+.quick{display:flex;gap:.5rem;margin-top:.4rem}.quick button{background:#fff;color:var(--navy);border:1px solid #cbd3e1}.quick button.on{background:var(--navy);color:#fff}
+button.soft{background:#fff;color:var(--navy);border:1px solid #cbd3e1}
+.chooser{position:fixed;inset:0;z-index:50;background:#0f1e3dcc;display:flex;align-items:center;justify-content:center;padding:1rem}
+.chooser .card{width:100%;max-width:20rem;text-align:center}
+.trname{font-size:1.1rem}.chip{font-size:.82rem}.trwhen{width:6.4rem}.trwhen small{font-size:.75rem}.trwhen b{font-size:1.25rem}

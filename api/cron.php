@@ -12,3 +12,7 @@ if($s['backup_day']!==date('Y-m-d')){
 }
 $p=problems($s);
 if($p && $s['alert_email'] && time()-$s['alerted']>3600){ @mail($s['alert_email'],'Siswan Dhala needs attention',implode("\n",$p)); put('alerted',time()); }
+
+// Alerts for people whose app is closed
+require __DIR__.'/push_lib.php';
+try{ $s=settings(); push_notify($s,status($s)['state']); }catch(Throwable $e){ error_log($e->getMessage()); }
