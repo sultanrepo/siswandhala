@@ -88,13 +88,18 @@ function trainItem(t){
 }
 function row(a,b,c){const r=document.createElement('div');r.className='row';const d=document.createElement('div'),s=document.createElement('small'),x=document.createElement('b');d.textContent=a;s.textContent=b;x.textContent=c;d.append(s);r.append(d,x);return r}
 let busy=false,okAt=0,wantOpen=false;
-const TITLE={open:['Likely open','खुला होने का अनुमान'],closed:['Likely closed','बंद होने का अनुमान'],soon:['Closing soon','जल्द बंद होगा'],unknown:['No information','जानकारी नहीं'],unsure:['Not sure','पक्का नहीं']};
+const TITLE={open:['Likely *OPEN*','*खुला* होने का अनुमान'],closed:['Likely *CLOSED*','*बंद* होने का अनुमान'],soon:['Closing *SOON*','जल्द *बंद* होगा'],unknown:['No *INFORMATION*','*जानकारी* नहीं'],unsure:['Not *SURE*','*पक्का* नहीं']};
+// The word between stars is shown large and bold
+function setTitle(text,prefix=''){
+  const [a,word,z='']=text.split('*'),b=document.createElement('b');b.textContent=word;
+  $('#title').replaceChildren(prefix+a,b,z);
+}
 function render(d,old){
   data=d;offset=old?0:d.now-Math.floor(Date.now()/1000);
   const title=T(...TITLE[d.state]);
   $('#updated').textContent=d.updated?T('Train data updated at ','ट्रेन जानकारी का समय ')+clock(d.updated):'';
   $('#sign').dataset.state=old?'unknown':d.state;
-  $('#title').textContent=old?T('Old: ','पुरानी: ')+title:title;
+  setTitle(title,old?T('Old: ','पुरानी: '):'');
   $('#detail').textContent=old?T(`Saved at ${clock(d.now)}. Updating…`,`${clock(d.now)} की जानकारी। अपडेट हो रही है…`):T('Based on '+d.source,'');
   $('#list').replaceChildren(...d.next.map(trainItem));
   if(!d.next.length)$('#list').textContent=T('No trains to show.','कोई ट्रेन नहीं।');
