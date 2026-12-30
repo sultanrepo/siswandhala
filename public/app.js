@@ -1,0 +1,98 @@
+const API='../api/index.php', $=s=>document.querySelector(s);
+const WAY={E:'From Chhapra side',W:'Towards Chhapra',ANY:'Direction not confirmed'};
+const lang=(()=>{try{return localStorage.lang||'en'}catch(e){return 'en'}})(),T=(e,h)=>lang==='hi'?h:e;
+let on=false,last='',device=Math.random().toString(36).slice(2);
+try{device=localStorage.device||(localStorage.device=device)}catch(e){}
+const notify=async(t,body)=>(await navigator.serviceWorker.ready).showNotification(t,{body});
+let data=null,offset=0,reloaded=0;
+const clock=t=>new Date(t*1000).toLocaleTimeString('en-IN',{hour:'numeric',minute:'2-digit',timeZone:'Asia/Kolkata'});
+let seen=null,moved='';
+function tick(){
+  if(!data)return;
+  const t=data.timer,now=Math.floor(Date.now()/1000)+offset,left=Math.max(0,t.at-now);
+  $('#timer').hidden=data.state==='unknown';
+  $('#tlabel').textContent={opens:T('Gate likely opens in','फाटक खुलने में अनुमानित समय'),closes:T('Gate likely closes in','फाटक बंद होने में अनुमानित समय'),forced:T('This status is set for','यह स्थिति लागू रहेगी')}[t.mode]||(data.state==='closed'?T('Opening time not known','खुलने का समय पता नहीं'):T('No closing expected soon','अभी बंद होने की संभावना नहीं'));
+  const h=Math.floor(left/3600),m=Math.floor(left/60)%60,s=String(left%60).padStart(2,'0');
+  $('#count').textContent=t.mode?(h?`${h}:${String(m).padStart(2,'0')}:${s}`:`${String(m).padStart(2,'0')}:${s}`):'';
+  $('#tat').textContent=t.mode?'at '+clock(t.at):'';
+  if(data.state==='unsure'){
+    $('#tlabel').textContent=T('A delayed train has not reached the gate','एक लेट ट्रेन अभी फाटक तक नहीं पहुँची');$('#count').textContent='';
+    $('#tat').textContent=T(`${t.held} may be halted. The gate could be open or closed, so check before you go. If you are there, please report it.`,`${t.held} रास्ते में रुकी हो सकती है। फाटक खुला या बंद हो सकता है, निकलने से पहले पता करें। वहाँ हों तो रिपोर्ट करें।`);
+  }
+  if(t.where){
+    const p=t.where;
+    $('#tlabel').textContent=p.near?T('Train is close to the gate','ट्रेन फाटक के पास है'):T('Train has not reached the gate','ट्रेन अभी फाटक तक नहीं पहुँची');$('#count').textContent='';
+    $('#tat').textContent=T(`${p.train} was ${p.left?'past':'at'} ${p.name}, ${p.km} km before Siwan, at ${clock(p.at)}. ${p.near?'Keep off the crossing until it has passed.':'The gate may close as soon as it moves.'}`,`${p.train} ${clock(p.at)} पर ${p.name} ${p.left?'से आगे':'पर'} थी, सिवान से ${p.km} किमी पहले। ${p.near?'ट्रेन निकलने तक फाटक पार न करें।':'ट्रेन चलते ही फाटक बंद हो सकता है।'}`);
+  }
+  if(t.gap)$('#tlabel').textContent=T('May stay closed, another train is coming. Opens in','दूसरी ट्रेन आ रही है, फाटक बंद रह सकता है। खुलने में');
+  if(t.mode==='waiting'){
+    const w=t.waiter,a=w.wait==='arrive';
+    $('#tlabel').textContent=T('Gate still closed','फाटक अभी बंद है');$('#count').textContent='';
+    $('#tat').textContent=T(`Waiting for ${w.no} ${w.name} to ${a?'reach':'leave'} Siwan. The opening time will show after that.`,`${w.no} ${w.name} के सिवान ${a?'पहुँचने':'से निकलने'} का इंतज़ार है। उसके बाद खुलने का समय दिखेगा।`);
+  }
+  const x=t.train,box=$('#train'),ex=$('#extra');box.replaceChildren();ex.replaceChildren();
+  const el=(tag,cls,text)=>{const e=document.createElement(tag);e.className=cls;if(text!==undefined)e.textContent=text;return e};
+  const tile=(label,value,cls='')=>{const d=el('div','tile '+cls);d.append(el('small','',label),el('b','',value));return d};
+  if(x){
+    const [no,...name]=x.name.split(' '),head=el('div','thead'),grid=el('div','tiles');
+    head.append(el('span','tno',no),el('b','',name.join(' ')));
+    const where=x.live==='departed'?[T('Left Siwan','सिवान से रवाना'),clock(x.dep)]:now<x.arr?[T('Arrives Siwan','सिवान आगमन'),clock(x.arr)]:[x.live==='at-station'?T('At Siwan, due out','सिवान पर, रवाना'):T('Due to leave Siwan','सिवान से निकलने का समय'),clock(x.dep)];
+    grid.append(tile(...where),tile(T('Running','स्थिति'),late(x.delay),x.delay>0?'late':'ok'));
+    box.append(head);if(WAY[x.dir])box.append(el('span','way',WAY[x.dir]));box.append(grid);
+  }
+  if(t.mode==='closes'&&t.length){
+    ex.append(tile(T('Gate will close','फाटक बंद होगा'),clock(t.at),'late'),tile(T('Gate will open again','फाटक फिर खुलेगा'),clock(t.at+t.length*60),'ok'));
+  }
+  if((t.mode==='closes'&&t.length)||(t.mode==='opens'&&t.count>1)){
+    const many=t.count>1,shut=t.mode==='opens',box2=el('div','notice'+(shut||many?'':' info')+(shut?' stop':'')),body=el('div','');
+    body.append(el('strong','',many?T(`${t.count} trains ${shut?'are passing':'are coming'}`,`${t.count} ट्रेनें ${shut?'गुज़र रही हैं':'आ रही हैं'}`):T('1 train is coming','1 ट्रेन आ रही है')));
+    body.append(el('b','',shut?T(`Please wait. Gate likely opens at ${clock(t.at)}.`,`कृपया रुकें। फाटक लगभग ${clock(t.at)} पर खुलेगा।`)
+      :T(`Reach before ${clock(t.at)}, or wait about ${dur(t.length)}.`,`${clock(t.at)} से पहले पहुँचें, वरना लगभग ${dur(t.length)} रुकना होगा।`)));
+    body.append(el('span','',T('Never rush to beat a closing gate.','बंद होते फाटक को पार करने की जल्दी न करें।')));
+    box2.append(el('i','','!'),body);ex.append(box2);
+  }
+  // Tell the user when new delays move the time
+  if(t.mode==='waiting'){seen=null;moved=''}
+  const key=t.mode+(t.list[0]?t.list[0].no:'');
+  if(t.mode!=='waiting'&&(!seen||seen.key!==key)){moved='';seen={key,at:t.at}}
+  else if(seen&&seen.key===key&&Math.abs(t.at-seen.at)>=60){moved=T(`Time updated: ${clock(seen.at)} → ${clock(t.at)}`,`समय बदला: ${clock(seen.at)} → ${clock(t.at)}`);seen.at=t.at}
+  if(moved&&t.mode)ex.append(el('p','plain changed',moved));
+  if(t.list.length>1){
+    const last=Math.max(...t.list.map(r=>r.clear)),wrap=el('div','plist');
+    wrap.append(el('small','',T('Trains in this closure','इस बंदी की ट्रेनें')));
+    t.list.forEach(r=>{const line=el('div','pline'+(r.clear===last?' last':'')),left=el('div','');
+      left.append(el('b','',`${r.no} ${r.name}`),el('small','',late(r.delay)));
+      line.append(left,el('span','',r.wait?T('waiting','इंतज़ार'):`${T('clears','निकलेगी')} ${clock(r.clear)}`));wrap.append(line)});
+    ex.append(wrap);
+  }
+  const age=Math.max(0,Math.floor((now-data.updated)/60));
+  if(data.updated)ex.append(el('p','plain age',T(`Train data checked ${dur(age)} ago. Times change if a train gets later.`,`ट्रेन की जानकारी ${dur(age)} पहले ली गई। ट्रेन लेट होने पर समय बदलेगा।`)));
+  if(t.again)ex.append(el('p','plain',T(`After opening, the gate may close again at ${clock(t.again)}.`,`खुलने के बाद फाटक ${clock(t.again)} पर फिर बंद हो सकता है।`)));
+  if(t.mode&&!left&&Date.now()-reloaded>5000){reloaded=Date.now();load()}
+}
+const late=m=>m>0?`${dur(m)} ${T('late','देरी')}`:m<0?`${dur(-m)} ${T('early','जल्दी')}`:T('On time','समय पर');
+const dur=m=>m<60?`${m} min`:`${Math.floor(m/60)} hr ${m%60} min`;
+function row(a,b,c){const r=document.createElement('div');r.className='row';const d=document.createElement('div'),s=document.createElement('small'),x=document.createElement('b');d.textContent=a;s.textContent=b;x.textContent=c;d.append(s);r.append(d,x);return r}
+async function load(){
+  try{
+    const res=await fetch(API),d=await res.json(); if(!res.ok)throw 0;
+    data=d;offset=d.now-Math.floor(Date.now()/1000);tick();
+    $('#updated').textContent=d.updated?'Train data updated at '+clock(d.updated):'';
+    $('#sign').dataset.state=d.state;
+    $('#title').textContent={open:T('Likely open','खुला होने का अनुमान'),closed:T('Likely closed','बंद होने का अनुमान'),soon:T('Closing soon','जल्द बंद होगा'),unknown:T('No information','जानकारी नहीं'),unsure:T('Not sure','पक्का नहीं')}[d.state];
+    $('#detail').textContent=T('Based on '+d.source,'');extras(d);
+    $('#list').replaceChildren(...d.next.map(t=>row(t.name,WAY[t.dir]+(t.delay?`, ${late(t.delay)}`:''),t.minutes?dur(t.minutes):'Now')));
+    if(!d.next.length)$('#list').textContent='No trains to show.';
+    $('#sponsor').textContent=d.sponsor;$('#sponsor').hidden=!d.sponsor;
+    if(on&&d.state==='soon'&&last!=='soon')notify('Gate closing soon','It is likely to close within 5 minutes.');
+    last=d.state;
+  }catch(e){data=null;$('#timer').hidden=true;$('#sign').dataset.state='unknown';$('#title').textContent='Cannot connect';let l;try{l=JSON.parse(localStorage.last)}catch(x){}$('#detail').textContent=l?T(`Old status: ${l.title}, at ${clock(l.at)}`,`पुरानी स्थिति: ${l.title}, ${clock(l.at)}`):T('Check your internet.','इंटरनेट जाँचें।')}
+}
+document.querySelectorAll('[data-r]').forEach(b=>b.onclick=async()=>{
+  try{const r=await fetch(API,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({status:b.dataset.r,device})}),d=await r.json();
+  $('#msg').textContent=r.ok?'Report sent. Thank you.':d.error;load()}catch(e){$('#msg').textContent='Could not send. Try again.'}});
+$('#alerts').onclick=async()=>{
+  try{await navigator.serviceWorker.register('sw.js');on=await Notification.requestPermission()==='granted'}catch(e){on=false}
+  $('#alerts').textContent=on?'Alerts on while this page is open':'Alerts not available';
+};
+setTimeout(load);setInterval(load,20000);setInterval(tick,1000);

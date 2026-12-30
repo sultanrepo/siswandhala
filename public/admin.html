@@ -1,0 +1,22 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><link href="https://fonts.googleapis.com/css2?family=Barlow:wght@500;700;800&display=swap" rel="stylesheet"><link rel="icon" type="image/png" href="favicon.png"><link rel="apple-touch-icon" href="logo.png"><meta name="theme-color" content="#14213d"><link rel="stylesheet" href="style.css?v=5"><title>Siswan Dhala Admin</title></head><body><header><div class="bar"><img src="logo.png" alt="" width="54" height="54"><div class="names"><h1>Siswan Dhala</h1><p>Admin panel</p></div></div></header><main>
+<form id="login" class="card"><h2>Log in</h2><input name="username" placeholder="Username" required><input name="password" type="password" placeholder="Password" required><input name="setup_key" type="password" placeholder="Setup key (first time only)"><button>Log in</button></form>
+<p id="msg" class="card" role="status" hidden></p>
+<div id="panel" hidden>
+<section class="card"><a href="stats.html"><b>View visitor statistics →</b></a></section>
+<section class="card"><label class="switch"><span><b>Railway API calls</b><small id="apistate"></small></span><input type="checkbox" id="apion" role="switch"></label></section>
+<section class="card"><h2>Gate now</h2><p id="now"></p><div class="two"><button class="green" data-o="open">Force open</button><button class="red" data-o="closed">Force closed</button></div><button data-o="">Back to automatic</button><small>Forced status lasts 10 minutes.</small></section>
+<form id="settings" class="card"><h2>Railway API and gate timings</h2>
+<label>API URL<input name="api_url"></label><label>API key<input name="api_key" type="password"></label><label>Fetch every (minutes)<input name="refresh" type="number" min="1"></label>
+<label>Fetch every (minutes) when a train is near<input name="fast_refresh" type="number" min="1"></label>
+<label>Minutes a train may be overdue before status shows “Not sure”<input name="grace" type="number" min="1"></label>
+<div class="two"><label>From Chhapra: close before arrival<input name="e_before" type="number" min="0"></label><label>Open after arrival<input name="e_after" type="number" min="0"></label>
+<label>To Chhapra: close before departure<input name="w_before" type="number" min="0"></label><label>Open after departure<input name="w_after" type="number" min="0"></label></div>
+<label>Chhapra-side station codes<input name="east"></label><label>Gorakhpur-side station codes<input name="west"></label>
+<label>Crossing name<input name="name"></label><label>Sponsor message<input name="sponsor"></label>
+<label>Alternate route (only one you have checked)<input name="alt_route"></label><label>Emergency numbers, one per line: Name|Number|Side of gate<textarea name="emergency" rows="4"></textarea></label><button>Save</button><button type="button" id="fetch">Fetch trains now</button></form>
+<section class="card"><h2>What really happened</h2><label>Reason<select id="reason"><option value="passenger">Passenger train</option><option value="goods">Goods train</option><option value="engine">Single engine</option><option value="maintenance">Maintenance vehicle</option><option value="other">Other</option></select></label><div class="two"><button class="red" data-a="closed">Gate just closed</button><button class="green" data-a="open">Gate just opened</button></div></section>
+<section class="card"><h2>Data logs (CSV)</h2><p><a href="../api/admin.php?action=export&table=train_log">Download train log</a></p><p><a href="../api/admin.php?action=export&table=gate_log">Download gate log</a></p><p><a href="../api/admin.php?action=export&table=observations">Download observations</a></p><p><a href="../api/admin.php?action=export&table=reports">Download public reports</a></p></section>
+<section class="card"><h2>Train directions</h2><div id="trains"></div></section>
+<section class="card"><h2>Recent reports</h2><div id="reports"></div><button id="clear">Delete all reports</button></section>
+<form id="password" class="card"><input name="password" type="password" minlength="8" placeholder="New password" required><button>Change password</button></form>
+<button id="logout">Log out</button></div></main><script src="admin.js?v=7"></script></body></html>
