@@ -11,8 +11,10 @@ if($_SERVER['REQUEST_METHOD']==='GET' && isset($_GET['stats'])){
   out(array_map(fn($h)=>['hour'=>$h,'pct'=>$all[$h]?(int)round($shut[$h]*100/$all[$h]):0],range(0,23)));
 }
 if($_SERVER['REQUEST_METHOD']==='GET'){
-  // Answer first, then contact the railway API, so visitors never wait for it
-  ignore_user_abort(true); $s=settings(); $GLOBALS['defer']=true; $j=json_encode(status($s));
+  // Recent data: answer first, refresh after. Old data: call the railway API first, then answer.
+  ignore_user_abort(true); $s=settings();
+  $GLOBALS['defer']= time()-$s['fetched'] < refresh_seconds($s)+60;
+  $j=json_encode(status($s));
   if(function_exists('apache_setenv')) @apache_setenv('no-gzip','1');
   header('Content-Length: '.strlen($j)); header('Connection: close'); echo $j;
   if(function_exists('fastcgi_finish_request')) fastcgi_finish_request(); else { while(ob_get_level()) ob_end_flush(); flush(); }
