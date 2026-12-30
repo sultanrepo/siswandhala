@@ -1,4 +1,22 @@
 Options -Indexes
+DirectoryIndex index.html index.php
+
+RewriteEngine On
+
+# Force HTTPS
+RewriteCond %{HTTPS} off
+RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
+
+# Block private folders
+RewriteRule ^(\.git|backups|sql_backup)(/|$) - [F,L]
+
+# Domain opens the user app
+RewriteRule ^$ /public/ [L,R=302]
+
+# Short admin address
+RewriteRule ^admin/?$ /public/admin.html [L,R=302]
+
+# Block private files
 <FilesMatch "(\.(sql|md|gz|zip|xlsx|log)|^config\.php|^\..*)$">
 Require all denied
 </FilesMatch>
