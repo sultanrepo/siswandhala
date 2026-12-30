@@ -1,0 +1,53 @@
+@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;700;800&family=Noto+Sans+Devanagari:wght@500;700;800&display=swap');
+:root{--ink:#1c1b33;--bg:#f5f3ff;--primary:#5b3df5;--pink:#e0338a;--red:#c62839;--green:#00796b;--amber:#ffb300;--grey:#5d5b74;--shadow:0 1px 3px #2a176314,0 8px 24px #2a176312}
+body{font-family:'Plus Jakarta Sans','Noto Sans Devanagari',system-ui,sans-serif;background:var(--bg)}
+header{background:linear-gradient(120deg,#3f22d6,#7b35e8 55%,#e0338a);border:0;border-radius:0 0 32px 32px;padding-bottom:4.5rem}
+.names p{color:#fff}.live{background:#ffffff2e}
+.card{border-radius:24px;box-shadow:var(--shadow);padding:1.25rem}
+h2{font-size:1.1rem;font-weight:800}
+input,select,textarea{border:2px solid #dcd6fa;border-radius:14px}
+input:focus,select:focus{border-color:var(--primary)}
+button{border:0;border-radius:99px;background:linear-gradient(120deg,var(--primary),#8b3cf0);box-shadow:0 4px 12px #5b3df540;transition:transform .15s}
+button:active{transform:scale(.97)}
+.green{background:linear-gradient(120deg,#00796b,#008a5e)}.red{background:linear-gradient(120deg,#c62839,#d81b60)}
+#lang{background:#fff;color:var(--primary)}
+
+/* Status card: the whole card takes the gate colour */
+#sign{--bgc:linear-gradient(145deg,#546e7a,#37474f);background:var(--bgc);color:#fff;border:0;padding:1.4rem 1rem}
+#sign[data-state=open]{--c:#fff;--bgc:linear-gradient(145deg,#00796b,#00695c 50%,#1b5e20)}
+#sign[data-state=closed]{--c:#fff;--bgc:linear-gradient(145deg,#d32f2f,#c2185b)}
+#sign:is([data-state=soon],[data-state=unsure]){--c:#fff;--bgc:linear-gradient(145deg,#ffca28,#ff9800);color:#2b1a00}
+.post{background:#fff;border-radius:7px 7px 0 0}
+.boom{border-radius:8px;background:repeating-linear-gradient(90deg,#fff 0 22px,#1c1b33 22px 44px);box-shadow:0 4px 10px #0003}
+#title{font-size:2.4rem;line-height:1.1}
+
+#timer{background:linear-gradient(180deg,#fff,#f1edff)}
+#count{color:var(--primary);font-size:4.2rem}
+.tile{background:#eeeaff;border-radius:16px}.tile.late{background:#ffe8ee}.tile.ok{background:#dcf5ec}
+.tno,.trno{background:var(--primary)}
+.way{background:#ffecb3}
+.pline{background:#f3f0ff;border-radius:14px}
+
+/* Coming trains */
+.tr{border:0;border-left:6px solid var(--a);border-radius:18px;background:#f8f7ff;box-shadow:none}
+.tr.E{--a:#ff8f00}.tr.W{--a:#1e6ae1}.tr.now{background:#ffebef}
+.trwhen{background:#e9e4ff;color:#3b22a8;border-radius:16px}.trwhen small{color:inherit}
+
+/* Each section gets its own colour */
+.card:has([data-r]){background:linear-gradient(160deg,#fff,#ffeaf4)}
+.card:has(#travel){background:linear-gradient(160deg,#fff,#e3f2fd)}
+.card:has([data-f]){background:linear-gradient(160deg,#fff,#e6f6ee)}
+.card:has(#remind){background:linear-gradient(160deg,#fff,#fff3d6)}
+#altbox{background:#e3f2fd}#sosbox{background:#ffebee}
+#busy i{background:linear-gradient(var(--pink),var(--primary));border-radius:6px 6px 0 0}
+#sponsor{border:0;background:linear-gradient(120deg,#fff3c4,#ffe0b2)}
+#alerts,#install{margin-bottom:1rem}
+.menu{border-left:6px solid var(--primary)}.menu:nth-of-type(2n){border-color:var(--pink)}
+main a{color:var(--primary)}#sos a{color:var(--ink)}
+
+/* Material bottom bar */
+.tabs{border-radius:28px 28px 0 0;background:#fffffff2}
+.tabs i,.tabs a.on i{width:60px;height:32px;border-radius:99px;transform:none;box-shadow:none}
+.tabs i{background:transparent}
+:focus-visible{outline:3px solid #ff9800}
+@media(prefers-reduced-motion:reduce){button{transition:none}}

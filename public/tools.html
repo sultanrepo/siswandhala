@@ -1,0 +1,23 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><link rel="stylesheet" href="style.css?v=20"><title>Siswan Dhala Tools</title><link rel="stylesheet" href="material.css?v=1"><link rel="stylesheet" href="admin.css?v=2"></head><body>
+<header><div class="bar"><img src="logo.png" alt="" width="54" height="54"><div class="names"><h1>Siswan Dhala</h1><p>Accuracy and tools</p></div></div></header><main>
+<section class="card"><a href="admin.html">← Admin</a><h2>System health</h2><div id="health"></div></section>
+<section class="card"><h2>Accuracy</h2><div id="acc"></div></section>
+<section class="card"><h2>Gate reporters</h2><div id="reps"></div><form id="add"><input name="name" placeholder="Name" required><input name="pin" inputmode="numeric" placeholder="6 to 10 digit PIN" required><button>Add or reset PIN</button></form><p>Their page: <a href="reporter.html">reporter.html</a></p></section>
+<section class="card"><h2>Sponsor, last 30 days</h2><div id="spon"></div></section>
+<form id="set" class="card"><h2>Settings</h2><label>Monthly API quota<input name="quota" type="number"></label><label>Alert email<input name="alert_email" type="email"></label><label>Sponsor link (https://… or tel:…)<input name="sponsor_link"></label><button>Save</button></form>
+<p id="msg" role="status"></p></main><script>
+const $=s=>document.querySelector(s);
+async function api(body){const r=await fetch('../api/tools.php',body&&{method:'POST',headers:{'Content-Type':'application/json','X-Phatak':'1'},body:JSON.stringify(body)}),d=await r.json();if(!r.ok)throw new Error(d.error);return d}
+const fill=(id,lines)=>$(id).replaceChildren(...lines.map(t=>{const p=document.createElement('p');p.textContent=t;return p}));
+async function load(){
+  const d=await api();
+  fill('#health',[...(d.problems.length?d.problems:['All working']),`API calls this month: ${d.calls} of ${d.quota}`]);
+  const a=d.accuracy;fill('#acc',[+a.total?`${Math.round(a.correct*100/a.total)}% correct in ${a.total} gate observations`:'No observations yet',...d.tips]);
+  $('#reps').replaceChildren(...d.reporters.map(r=>{const b=document.createElement('button');b.textContent='Remove '+r.name;b.onclick=()=>confirm('Remove '+r.name+'?')&&send({remove:r.id});return b}));
+  fill('#spon',d.sponsor.length?d.sponsor.map(x=>`${x.day}: ${x.views} views, ${x.taps} taps`):['No views yet']);
+  for(const k of ['quota','alert_email','sponsor_link'])$('#set').elements[k].value=d[k];
+}
+async function send(b){try{await api(b);$('#msg').textContent='Saved';await load()}catch(e){$('#msg').textContent=e.message}}
+for(const f of ['#add','#set'])$(f).onsubmit=e=>{e.preventDefault();send(Object.fromEntries(new FormData(e.target)))};
+load().catch(e=>$('#msg').textContent=e.message);
+</script><script src="admin-nav.js?v=1"></script></body></html>

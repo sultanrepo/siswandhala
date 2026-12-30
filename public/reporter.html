@@ -1,0 +1,10 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="style.css?v=20"><title>Gate reporter</title><link rel="stylesheet" href="material.css?v=1"></head><body>
+<header><div class="bar"><img src="logo.png" alt="" width="54" height="54"><div class="names"><h1>Siswan Dhala</h1><p>Gate reporter</p></div></div></header><main>
+<form id="login" class="card"><input name="name" placeholder="Name" required><input name="pin" type="password" inputmode="numeric" placeholder="PIN" required><button>Log in</button></form>
+<section class="card"><label>फाटक क्यों बंद है / Reason<select id="why"><option value="passenger">Passenger train / सवारी गाड़ी</option><option value="goods">Goods train / मालगाड़ी</option><option value="engine">Engine / इंजन</option><option value="maintenance">Maintenance / मरम्मत</option><option value="other">Other / अन्य</option></select></label>
+<button class="red" data-a="closed">Gate closed / बंद</button><button class="green" data-a="open">Gate open / खुला</button></section><p id="msg" role="status" class="card">Log in first, then tap when the gate changes.</p></main><script>
+const $=s=>document.querySelector(s);
+async function send(body,ok){try{const r=await fetch('../api/reporter.php',{method:'POST',headers:{'Content-Type':'application/json','X-Phatak':'1'},body:JSON.stringify(body)}),d=await r.json();$('#msg').textContent=r.ok?ok:d.error;if(r.ok)$('#login').hidden=true}catch(e){$('#msg').textContent='No connection. Try again.'}}
+$('#login').onsubmit=e=>{e.preventDefault();send(Object.fromEntries(new FormData(e.target)),'Logged in')};
+document.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>send({actual:b.dataset.a,reason:$('#why').value},`Sent: gate ${b.dataset.a} at ${new Date().toLocaleTimeString()}`));
+</script></body></html>

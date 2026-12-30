@@ -23,5 +23,6 @@ if(!in_array($st,['open','closed'],true)) out(['error'=>'Bad report'],400);
 $t=time()-120;
 if(q('SELECT COUNT(*) FROM reports WHERE device=? AND created_at>?',[$dev,$t])->fetchColumn() ||
    q('SELECT COUNT(*) FROM reports WHERE ip=? AND created_at>?',[$ip,$t])->fetchColumn()>=20) out(['error'=>'Please wait 2 minutes.'],429);
+if(q('SELECT COUNT(*) FROM reports WHERE device=? AND created_at>?',[$dev,time()-3600])->fetchColumn()>=10) out(['error'=>'Too many reports. Try later.'],429);
 q('INSERT INTO reports (status,device,ip,created_at) VALUES (?,?,?,?)',[$st,$dev,$ip,time()]);
 out(['ok'=>true]);

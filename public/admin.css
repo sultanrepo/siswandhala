@@ -1,0 +1,53 @@
+/* Admin, tools and visitor statistics. Loads after material.css */
+header h1,main,.bar{max-width:64rem}
+main{max-width:40rem}
+main:has(#panel),main:has(#out),main:has(#health){max-width:64rem}
+#login{max-width:28rem;margin-inline:auto}
+@media(min-width:900px){
+  #panel,#out,main:has(#health){columns:2;column-gap:1rem}
+  #panel>*,#out>*,main:has(#health)>*{break-inside:avoid}
+  #panel>button{width:100%}
+}
+.card{border-top:5px solid var(--primary)}
+.card:nth-of-type(4n+2){border-top-color:var(--pink)}
+.card:nth-of-type(4n+3){border-top-color:var(--green)}
+.card:nth-of-type(4n){border-top-color:#ff8f00}
+.card a{display:inline-block;padding:.3rem 0;font-weight:700;text-decoration:none}
+.card:has(>a){background:linear-gradient(120deg,#fff,#eeeaff)}
+.card:has([data-o]){background:linear-gradient(160deg,#fff,#e3f2fd)}
+.card:has([data-a]){background:linear-gradient(160deg,#fff,#fff3d6)}
+#now{font-weight:800;background:#eeeaff;border-radius:14px;padding:.7rem .9rem}
+.row{border-color:#e8e4fb}
+#health p,#acc p,#spon p,#reps p{background:#f3f0ff;border-radius:14px;padding:.6rem .9rem;margin:.4rem 0}
+#reps button{background:#ffe8ee;color:var(--red);box-shadow:none}
+#msg{background:#fff3c4;font-weight:700}
+#online{background:linear-gradient(120deg,#00796b,#1b5e20);color:#fff;border-radius:16px;padding:1rem;font-size:1.5rem;text-align:center}
+.scroll{border-radius:14px;overflow:auto}
+th{position:sticky;top:0;background:#e9e4ff;color:#3b22a8;font-weight:800}
+td,th{padding:.55rem .45rem;border-bottom:1px solid #ece9fb;font-variant-numeric:tabular-nums}
+tr:nth-child(even) td{background:#f8f7ff}
+td i{height:7px;border-radius:99px;background:linear-gradient(90deg,var(--primary),var(--pink))}
+
+/* Panes and bottom menu */
+#panel{columns:auto!important}
+body{padding-bottom:calc(96px + env(safe-area-inset-bottom))}
+body:has(#panel[hidden]) .tabs{display:none}
+.tabs a:nth-child(5){--a:#26a69a;--b:#00796b;--s:#e0f2f1}
+.tabs a{padding:0}
+#msg{position:fixed;left:1rem;right:1rem;bottom:calc(88px + env(safe-area-inset-bottom));max-width:30rem;margin:auto;z-index:30;box-shadow:0 8px 24px #0004}
+#msg:empty{display:none}
+@media(min-width:900px){.pane{columns:2;column-gap:1rem}.pane>*{break-inside:avoid}.tabs{max-width:40rem;margin:auto}}
+
+/* Phones */
+@media(max-width:600px){
+  header{padding:calc(.7rem + env(safe-area-inset-top)) .9rem 3.5rem;border-radius:0 0 26px 26px}
+  .bar img{width:44px;height:44px}.bar h1{font-size:1.2rem}
+  main{padding-inline:.7rem}
+  .card{padding:1rem;border-radius:20px}
+  input,select,textarea{font-size:16px}
+  #settings .two{grid-template-columns:1fr;gap:0}
+  #trains .row{flex-direction:column;align-items:stretch;gap:.4rem;font-weight:700}
+  #trains .row select{width:100%;margin:0}
+  [data-o],[data-a]{min-height:56px}
+  table{font-size:.76rem}td,th{padding:.5rem .25rem}
+}

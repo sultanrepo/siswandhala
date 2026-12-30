@@ -11,7 +11,7 @@ function input(){ return json_decode(file_get_contents('php://input'),true) ?: [
 function put($k,$v){ q('REPLACE INTO settings VALUES (?,?)',[$k,(string)$v]); }
 function settings(){
   $d=['name'=>'Siswan Dhala','api_url'=>'https://api.railradar.in/v1/stations/SV/live?hours=8&includeIntermediate=true',
-    'api_key'=>'','api_on'=>'1','refresh'=>'5','fast_refresh'=>'2','grace'=>'5','e_before'=>'8','e_after'=>'0','w_before'=>'3','w_after'=>'5',
+    'api_key'=>'','api_on'=>'1','refresh'=>'5','fast_refresh'=>'2','grace'=>'5','cron_seen'=>'0','backup_day'=>'','alerted'=>'0','alert_email'=>'','quota'=>'30000','gate'=>'','sponsor_link'=>'','e_before'=>'8','e_after'=>'0','w_before'=>'3','w_after'=>'5',
     'east'=>'CPR,CI,PNBE,PPTA,HJP,MFP,BJU','west'=>'GKP,DEOS,BTT,LJN,LKO,GD','sponsor'=>'','alt_route'=>'','emergency'=>'',
     'override'=>'','override_until'=>'0','cache'=>'[]','fetched'=>'0','tried'=>'0','api_error'=>''];
   return array_merge($d, q('SELECT k,v FROM settings')->fetchAll(PDO::FETCH_KEY_PAIR));
@@ -57,8 +57,8 @@ function mark_stalled($old,$new,$elapsed){
 }
 // Calls the railway API at most once per refresh period, however many users there are
 function trains(&$s,$force=false){
-  if($s['api_on']==='1' && $s['api_key'] && ($force || time()-$s['tried'] >= refresh_seconds($s))){
-    put('tried',time());
+  if($s['api_on']==='1' && $s['api_key'] && ($force || time()-$s['tried'] >= refresh_seconds($s) && (PHP_SAPI==='cli' || time()-$s['cron_seen']>180))){
+    put('tried',time()); count_call();
     $ctx=stream_context_create(['http'=>['timeout'=>8,'header'=>"Authorization: Bearer {$s['api_key']}\r\n"]]);
     $j=json_decode((string)@file_get_contents($s['api_url'],false,$ctx),true);
     if(isset($j['data']['trains'])){
@@ -104,7 +104,12 @@ function schedule(&$s,$force=false){
     if($d!=='NONE' && time()-$s['fetched']<600 && in_array($type,['at-station','upcoming','not-started'],true)){
       $need=$d==='E'?'arrive':'depart'; $ref=$need==='arrive'?$arr:$dep;
       $done=$need==='arrive' && $type==='at-station';
-      if(!$done && time()>=$ref && time()>=$from){ $wait=$need; $to=max($to,time()+max(1,(int)($need==='arrive'?$s['e_after']:$s['w_after']))*60); }
+      if(!$done && time()>=$ref && time()>=$from){
+        $p=$d==='ANY'?null:position($s,$r['train']['number']);
+        if($p && !empty($p['passed'])){ $type='departed'; $to=min($to,time()-1); }   // live position says it is already past Siwan
+        elseif(time()-$ref <= (int)$s['grace']*60){ $wait=$need; $to=max($to,time()+max(1,(int)($need==='arrive'?$s['e_after']:$s['w_after']))*60); }
+        else $to=max($to,time()+60);   // unconfirmed too long: shown as "Not sure"
+      }
     }
     if(!empty($GLOBALS['fresh'])) log_train($r,$d,$arr,$dep,(int)($l['delayMinutes']??0),(int)$from,(int)$to);
     $list[]=['no'=>$r['train']['number'],'name'=>$r['train']['name'],'dir'=>$d,'from'=>(int)$from,'to'=>(int)$to,'arr'=>$arr,'dep'=>$dep,'wait'=>$wait,'live'=>$type,
@@ -117,7 +122,8 @@ function schedule(&$s,$force=false){
 function position(&$s,$no){
   if($s['api_on']!=='1' || !$s['api_key']) return null;
   $all=json_decode($s['pos']??'',true) ?: []; $c=$all[$no]??null;
-  if(!$c || time()-$c['tried'] >= max(1,(int)$s['fast_refresh'])*60){
+  if((!$c || time()-$c['tried'] >= max(1,(int)$s['fast_refresh'])*60) && (PHP_SAPI==='cli' || time()-$s['cron_seen']>180)){
+    count_call();
     $url=preg_replace('#/stations/.*$#','',$s['api_url']).'/trains/'.rawurlencode($no).'/live';
     $ctx=stream_context_create(['http'=>['timeout'=>8,'header'=>"Authorization: Bearer {$s['api_key']}\r\n"]]);
     $c=['tried'=>time(),'p'=>read_position(json_decode((string)@file_get_contents($url,false,$ctx),true)['data']??[])];
@@ -132,7 +138,9 @@ function read_position($d){
   $l=$d['currentLocation']??[]; $at=strtotime($d['lastUpdatedAt']??''); $sv=null;
   foreach($d['route']??[] as $r) if(($r['stationCode']??'')==='SV') $sv=$r['distance']??null;
   if($sv===null || !isset($l['distanceFromOriginKm']) || !$at) return null;
-  $km=round($sv-$l['distanceFromOriginKm'],1); if($km<=0 || $km>60) return null;
+  $km=round($sv-$l['distanceFromOriginKm'],1);
+  if($km<-1 && $km>-300) return ['passed'=>true,'near'=>false,'left'=>true,'km'=>0,'name'=>$l['stationName']??'','at'=>$at];
+  if($km<=0 || $km>60) return null;
   $left=($l['status']??'')==='departed';
   // Pachrukhi is about 8 km out: once the train leaves it, treat the gate as closed
   return ['name'=>$l['stationName']??'','km'=>$km,'at'=>$at,'left'=>$left,'near'=>$km<8 || (($l['stationCode']??'')==='PCK' && $left)];
@@ -164,11 +172,14 @@ function status(&$s){
   $where=null;
   if($state==='unsure' && $held['dir']==='E' && ($where=position($s,$held['no']))){
     $where['train']=$held['no'].' '.$held['name']; $state=$where['near']?'closed':'soon'; $source='train position'; }
+  $predicted=$state;
   $r=q('SELECT status FROM reports WHERE created_at>? ORDER BY id DESC',[$now-480])->fetchAll(PDO::FETCH_COLUMN);
   if($r){ $c=array_count_values($r); $x=$c['closed']??0; $o=$c['open']??0;
     $v=$x===$o?$r[0]:($x>$o?'closed':'open');
     if(!($v==='open'&&$state==='soon'&&!$where)){ $state=$v; $source='people at the gate'; } }
-  if($s['override'] && $s['override_until']>$now){ $state=$s['override']; $source='admin'; }
+  $g=json_decode($s['gate'],true); $since=null;
+  if($g && $now-$g['at'] < ($g['state']==='closed'?2700:300)){ $state=$g['state']; $source='gate reporter'; if($state==='closed') $since=$g; }
+  if($s['override'] && $s['override_until']>$now){ $state=$s['override']; $source='admin'; $since=null; }
   $cur=null; $up=null;
   foreach($blocks as $b){ if($b['from']<=$now) $cur=$b; elseif(!$up) $up=$b; }
   $mode=null; $at=0; $block=null;
@@ -183,13 +194,14 @@ function status(&$s){
   if($mode==='opens' && $waiter) $mode='waiting';
   if($source!=='train position') $where=null;
   if($where){ $mode=null; $at=0; }
-  $timer=['where'=>$where,'held'=>($state==='unsure' && $held)?$held['no'].' '.$held['name']:'','waiter'=>$waiter,'list'=>$passing,'mode'=>$mode,'at'=>$at,'train'=>$train,'count'=>count($passing),'gap'=>$gap && $mode==='opens',
+  if($since){ $mode='since'; $at=(int)$since['at']; $block=null; $train=null; $passing=[]; $where=null; }
+  $timer=['reason'=>$since['reason']??'','where'=>$where,'held'=>($state==='unsure' && $held)?$held['no'].' '.$held['name']:'','waiter'=>$waiter,'list'=>$passing,'mode'=>$mode,'at'=>$at,'train'=>$train,'count'=>count($passing),'gap'=>$gap && $mode==='opens',
     'length'=>$mode==='closes'?(int)ceil(($block['to']-$block['from'])/60):0,
     'again'=>($state==='closed' && $up)?$up['from']:0];
   log_gate($state,$source,$state==='closed'?($cur['trains']??[]):[],$now-(int)$s['fetched']);
   $fresh=q('SELECT status,created_at FROM reports WHERE created_at>? ORDER BY id DESC',[$now-480])->fetchAll();
   $same=array_values(array_filter($fresh,fn($x)=>$x['status']===$state));
-  return ['windows'=>array_map(fn($b)=>[$b['from'],$b['to']],$blocks),'confirmed'=>$source==='people at the gate'?count($same):0,
+  return ['predicted'=>$predicted,'sponsor_link'=>$s['sponsor_link'],'windows'=>array_map(fn($b)=>[$b['from'],$b['to']],$blocks),'confirmed'=>$source==='people at the gate'?count($same):0,
     'age'=>$same?(int)(($now-$same[0]['created_at'])/60):0,'alt'=>$s['alt_route'],'emergency'=>$s['emergency'],'now'=>$now,'timer'=>$timer,'name'=>$s['name'],'state'=>$state,'source'=>$source,'sponsor'=>$s['sponsor'],'updated'=>(int)$s['fetched'],
     'next'=>array_map(fn($t)=>['name'=>$t['no'].' '.$t['name'],'dir'=>$t['dir'],'delay'=>$t['delay'],'minutes'=>max(0,(int)ceil(($t['from']-$now)/60))],array_slice($next,0,6))];
 }
@@ -209,4 +221,23 @@ function log_gate($state,$source,$trains,$age){
         [dt(time()),$state,$source,substr(implode(', ',array_column($trains,'no')),0,500),count($trains),min($age,999999)]);
     q("SELECT RELEASE_LOCK('phatak_log')");
   }catch(Throwable $e){ error_log($e->getMessage()); }
+}
+
+function count_call(){ q("INSERT INTO settings VALUES (?,'1') ON DUPLICATE KEY UPDATE v=v+1",['calls_'.date('Ym')]); }
+// Save what was really seen at the gate, with how far off the prediction was
+function record_obs(&$s,$actual,$reason){
+  $st=status($s); $best=null; $dir=null; $now=time();
+  foreach(schedule($s) as $t){ if($t['dir']==='NONE') continue; $gap=$now-$t[$actual==='closed'?'from':'to'];
+    if(abs($gap)<=1200 && ($best===null || abs($gap)<abs($best))){ $best=$gap; $dir=$t['dir']; } }
+  q('INSERT INTO observations (at,actual,reason,predicted,trains,dir,diff_min) VALUES (NOW(),?,?,?,?,?,?)',
+    [$actual,$reason,$st['predicted'],substr(implode(', ',array_column(array_slice($st['next'],0,3),'name')),0,500),$dir,$best===null?null:(int)round($best/60)]);
+}
+function problems($s){
+  $p=[];
+  if(time()-$s['cron_seen']>180) $p[]='cron.php is not running every minute';
+  if($s['api_on']!=='1') $p[]='Railway API calls are switched off';
+  elseif(time()-$s['fetched']>max(900,$s['refresh']*180)) $p[]='No fresh train data since '.($s['fetched']?date('d M H:i',(int)$s['fetched']):'setup');
+  if($s['api_error']) $p[]=$s['api_error'];
+  if((int)($s['calls_'.date('Ym')]??0)>0.8*(int)$s['quota']) $p[]='Over 80% of the monthly API quota is used';
+  return $p;
 }

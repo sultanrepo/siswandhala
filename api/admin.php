@@ -48,9 +48,7 @@ elseif($a==='direction'){
 elseif($a==='override'){ put('override',in_array($in['state']??'',['open','closed'],true)?$in['state']:''); put('override_until',time()+600); }
 elseif($a==='observe'){
   if(!in_array($in['actual']??'',['open','closed'],true) || !in_array($in['reason']??'',['passenger','goods','engine','maintenance','other'],true)) out(['error'=>'Bad entry'],400);
-  $s=settings(); $now=status($s);
-  $names=implode(', ',array_column(array_slice($now['next'],0,3),'name'));
-  q('INSERT INTO observations (at,actual,reason,predicted,trains) VALUES (NOW(),?,?,?,?)',[$in['actual'],$in['reason'],$now['state'],substr($names,0,500)]);
+  $s=settings(); record_obs($s,$in['actual'],$in['reason']);
 }
 elseif($a==='clear_reports') q('DELETE FROM reports');
 elseif($a==='password'){

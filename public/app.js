@@ -25,6 +25,11 @@ function tick(){
     $('#tat').textContent=T(`${p.train} was ${p.left?'past':'at'} ${p.name}, ${p.km} km before Siwan, at ${clock(p.at)}. ${p.near?'Keep off the crossing until it has passed.':'The gate may close as soon as it moves.'}`,`${p.train} ${clock(p.at)} पर ${p.name} ${p.left?'से आगे':'पर'} थी, सिवान से ${p.km} किमी पहले। ${p.near?'ट्रेन निकलने तक फाटक पार न करें।':'ट्रेन चलते ही फाटक बंद हो सकता है।'}`);
   }
   if(t.gap)$('#tlabel').textContent=T('May stay closed, another train is coming. Opens in','दूसरी ट्रेन आ रही है, फाटक बंद रह सकता है। खुलने में');
+  if(t.mode==='since'){
+    const why={passenger:T('a passenger train','सवारी गाड़ी'),goods:T('a goods train','मालगाड़ी'),engine:T('an engine','इंजन'),maintenance:T('maintenance work','मरम्मत गाड़ी'),other:T('other traffic','अन्य कारण')}[t.reason]||'';
+    $('#tlabel').textContent=T(`Closed for ${why}`,`${why} के लिए बंद`);const gone=Math.max(0,now-t.at);
+    $('#count').textContent=`${String(Math.floor(gone/60)).padStart(2,'0')}:${String(gone%60).padStart(2,'0')}`;$('#tat').textContent=T('closed so far, confirmed at the gate','से बंद, गेट से पुष्टि');
+  }
   if(t.mode==='waiting'){
     const w=t.waiter,a=w.wait==='arrive';
     $('#tlabel').textContent=T('Gate still closed','फाटक अभी बंद है');$('#count').textContent='';
@@ -68,10 +73,19 @@ function tick(){
   const age=Math.max(0,Math.floor((now-data.updated)/60));
   if(data.updated)ex.append(el('p','plain age',T(`Train data checked ${dur(age)} ago. Times change if a train gets later.`,`ट्रेन की जानकारी ${dur(age)} पहले ली गई। ट्रेन लेट होने पर समय बदलेगा।`)));
   if(t.again)ex.append(el('p','plain',T(`After opening, the gate may close again at ${clock(t.again)}.`,`खुलने के बाद फाटक ${clock(t.again)} पर फिर बंद हो सकता है।`)));
-  if(t.mode&&!left&&Date.now()-reloaded>5000){reloaded=Date.now();load()}
+  if(t.mode&&t.mode!=='since'&&!left&&Date.now()-reloaded>5000){reloaded=Date.now();load()}
 }
 const late=m=>m>0?`${dur(m)} ${T('late','देरी')}`:m<0?`${dur(-m)} ${T('early','जल्दी')}`:T('On time','समय पर');
 const dur=m=>m<60?`${m} min`:`${Math.floor(m/60)} hr ${m%60} min`;
+function trainItem(t){
+  const el=(tag,cls,text)=>{const e=document.createElement(tag);e.className=cls;if(text!==undefined)e.textContent=text;return e};
+  const i=t.name.indexOf(' '),item=el('div','tr '+t.dir+(t.minutes?'':' now')),info=el('div','trinfo'),chips=el('div','chips'),when=el('div','trwhen');
+  if(WAY[t.dir])chips.append(el('span','chip way-'+t.dir,(t.dir==='E'?'← ':t.dir==='W'?'→ ':'')+WAY[t.dir]));
+  chips.append(el('span','chip '+(t.delay?'late':'ok'),t.delay?`${dur(t.delay)} ${T('late','देरी')}`:T('On time','समय पर')));
+  info.append(el('span','trno',t.name.slice(0,i)),el('b','trname',t.name.slice(i+1)),chips);
+  when.append(el('small','',t.minutes?T('Gate closes in','फाटक बंद होगा'):T('At the gate','फाटक पर')),el('b','',t.minutes?dur(t.minutes):T('Now','अभी')));
+  item.append(info,when);return item;
+}
 function row(a,b,c){const r=document.createElement('div');r.className='row';const d=document.createElement('div'),s=document.createElement('small'),x=document.createElement('b');d.textContent=a;s.textContent=b;x.textContent=c;d.append(s);r.append(d,x);return r}
 async function load(){
   try{
@@ -81,7 +95,7 @@ async function load(){
     $('#sign').dataset.state=d.state;
     $('#title').textContent={open:T('Likely open','खुला होने का अनुमान'),closed:T('Likely closed','बंद होने का अनुमान'),soon:T('Closing soon','जल्द बंद होगा'),unknown:T('No information','जानकारी नहीं'),unsure:T('Not sure','पक्का नहीं')}[d.state];
     $('#detail').textContent=T('Based on '+d.source,'');extras(d);
-    $('#list').replaceChildren(...d.next.map(t=>row(t.name,WAY[t.dir]+(t.delay?`, ${late(t.delay)}`:''),t.minutes?dur(t.minutes):'Now')));
+    $('#list').replaceChildren(...d.next.map(trainItem));
     if(!d.next.length)$('#list').textContent='No trains to show.';
     $('#sponsor').textContent=d.sponsor;$('#sponsor').hidden=!d.sponsor;
     if(on&&d.state==='soon'&&last!=='soon')notify('Gate closing soon','It is likely to close within 5 minutes.');

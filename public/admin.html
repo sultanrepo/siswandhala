@@ -1,7 +1,7 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><link href="https://fonts.googleapis.com/css2?family=Barlow:wght@500;700;800&display=swap" rel="stylesheet"><link rel="icon" type="image/png" href="favicon.png"><link rel="apple-touch-icon" href="logo.png"><meta name="theme-color" content="#14213d"><link rel="stylesheet" href="style.css?v=5"><title>Siswan Dhala Admin</title></head><body><header><div class="bar"><img src="logo.png" alt="" width="54" height="54"><div class="names"><h1>Siswan Dhala</h1><p>Admin panel</p></div></div></header><main>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><link href="https://fonts.googleapis.com/css2?family=Barlow:wght@500;700;800&display=swap" rel="stylesheet"><link rel="icon" type="image/png" href="favicon.png"><link rel="apple-touch-icon" href="logo.png"><meta name="theme-color" content="#3f22d6"><link rel="stylesheet" href="style.css?v=5"><title>Siswan Dhala Admin</title><link rel="stylesheet" href="material.css?v=1"><link rel="stylesheet" href="admin.css?v=2"></head><body><header><div class="bar"><img src="logo.png" alt="" width="54" height="54"><div class="names"><h1>Siswan Dhala</h1><p>Admin panel</p></div></div></header><main>
 <form id="login" class="card"><h2>Log in</h2><input name="username" placeholder="Username" required><input name="password" type="password" placeholder="Password" required><input name="setup_key" type="password" placeholder="Setup key (first time only)"><button>Log in</button></form>
 <p id="msg" class="card" role="status" hidden></p>
-<div id="panel" hidden>
+<div id="panel" hidden><section class="card"><a href="tools.html"><b>Accuracy, reporters and health →</b></a></section>
 <section class="card"><a href="stats.html"><b>View visitor statistics →</b></a></section>
 <section class="card"><label class="switch"><span><b>Railway API calls</b><small id="apistate"></small></span><input type="checkbox" id="apion" role="switch"></label></section>
 <section class="card"><h2>Gate now</h2><p id="now"></p><div class="two"><button class="green" data-o="open">Force open</button><button class="red" data-o="closed">Force closed</button></div><button data-o="">Back to automatic</button><small>Forced status lasts 10 minutes.</small></section>
@@ -19,4 +19,4 @@
 <section class="card"><h2>Train directions</h2><div id="trains"></div></section>
 <section class="card"><h2>Recent reports</h2><div id="reports"></div><button id="clear">Delete all reports</button></section>
 <form id="password" class="card"><input name="password" type="password" minlength="8" placeholder="New password" required><button>Change password</button></form>
-<button id="logout">Log out</button></div></main><script src="admin.js?v=7"></script></body></html>
+<button id="logout">Log out</button></div></main><script src="admin.js?v=7"></script><script src="admin-nav.js?v=1"></script></body></html>
