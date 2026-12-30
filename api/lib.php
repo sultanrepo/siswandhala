@@ -57,7 +57,7 @@ function mark_stalled($old,$new,$elapsed){
 }
 // Calls the railway API at most once per refresh period, however many users there are
 function trains(&$s,$force=false){
-  if($s['api_on']==='1' && $s['api_key'] && ($force || time()-$s['tried'] >= refresh_seconds($s) && (PHP_SAPI==='cli' || time()-$s['cron_seen']>180))){
+  if($s['api_on']==='1' && $s['api_key'] && ($force || time()-$s['tried'] >= refresh_seconds($s) && empty($GLOBALS['defer']) && (PHP_SAPI==='cli' || time()-$s['cron_seen']>180))){
     put('tried',time()); count_call();
     $ctx=stream_context_create(['http'=>['timeout'=>8,'header'=>"Authorization: Bearer {$s['api_key']}\r\n"]]);
     $j=json_decode((string)@file_get_contents($s['api_url'],false,$ctx),true);
@@ -122,7 +122,7 @@ function schedule(&$s,$force=false){
 function position(&$s,$no){
   if($s['api_on']!=='1' || !$s['api_key']) return null;
   $all=json_decode($s['pos']??'',true) ?: []; $c=$all[$no]??null;
-  if((!$c || time()-$c['tried'] >= max(1,(int)$s['fast_refresh'])*60) && (PHP_SAPI==='cli' || time()-$s['cron_seen']>180)){
+  if((!$c || time()-$c['tried'] >= max(1,(int)$s['fast_refresh'])*60) && empty($GLOBALS['defer']) && (PHP_SAPI==='cli' || time()-$s['cron_seen']>180)){
     count_call();
     $url=preg_replace('#/stations/.*$#','',$s['api_url']).'/trains/'.rawurlencode($no).'/live';
     $ctx=stream_context_create(['http'=>['timeout'=>8,'header'=>"Authorization: Bearer {$s['api_key']}\r\n"]]);
@@ -173,9 +173,9 @@ function status(&$s){
   if($state==='unsure' && $held['dir']==='E' && ($where=position($s,$held['no']))){
     $where['train']=$held['no'].' '.$held['name']; $state=$where['near']?'closed':'soon'; $source='train position'; }
   $predicted=$state;
-  $r=q('SELECT status FROM reports WHERE created_at>? ORDER BY id DESC',[$now-480])->fetchAll(PDO::FETCH_COLUMN);
-  if($r){ $c=array_count_values($r); $x=$c['closed']??0; $o=$c['open']??0;
-    $v=$x===$o?$r[0]:($x>$o?'closed':'open');
+  // Public reports count only when two or more networks agree
+  $r=q('SELECT status,COUNT(DISTINCT ip) n FROM reports WHERE created_at>? GROUP BY status HAVING n>=2 ORDER BY n DESC,MAX(id) DESC LIMIT 1',[$now-480])->fetch();
+  if($r){ $v=$r['status'];
     if(!($v==='open'&&$state==='soon'&&!$where)){ $state=$v; $source='people at the gate'; } }
   $g=json_decode($s['gate'],true); $since=null;
   if($g && $now-$g['at'] < ($g['state']==='closed'?2700:300)){ $state=$g['state']; $source='gate reporter'; if($state==='closed') $since=$g; }
@@ -223,6 +223,8 @@ function log_gate($state,$source,$trains,$age){
   }catch(Throwable $e){ error_log($e->getMessage()); }
 }
 
+function audit($who,$what){ $a=json_decode(settings()['audit']??'',true) ?: [];
+  array_unshift($a,['at'=>time(),'who'=>$who,'what'=>$what]); put('audit',json_encode(array_slice($a,0,50))); }
 function count_call(){ q("INSERT INTO settings VALUES (?,'1') ON DUPLICATE KEY UPDATE v=v+1",['calls_'.date('Ym')]); }
 // Save what was really seen at the gate, with how far off the prediction was
 function record_obs(&$s,$actual,$reason){

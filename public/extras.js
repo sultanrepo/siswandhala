@@ -3,7 +3,7 @@ if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(
 if(lang==='hi'){
   document.documentElement.lang='hi';
   Object.assign(WAY,{E:'छपरा की ओर से',W:'छपरा की ओर',ANY:'दिशा पक्की नहीं'});
-  $('[data-r=open]').textContent='खुला है';$('[data-r=closed]').textContent='बंद है';$('#alerts').textContent='अलर्ट चालू करें';
+  $('[data-r=open]').textContent='खुला है';$('[data-r=closed]').textContent='बंद है';$('#alerts').textContent='अलर्ट चालू करें';$('#whenopen').textContent='खुलने पर बताएँ';
 }
 $('#lang').textContent=lang==='hi'?'English':'हिन्दी';
 $('#lang').onclick=()=>{store('lang',lang==='hi'?'en':'hi');location.reload()};

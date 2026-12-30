@@ -18,4 +18,5 @@ $a=$in['actual']??''; $why=$in['reason']??'';
 if(!in_array($a,['open','closed'],true) || !in_array($why,['passenger','goods','engine','maintenance','other'],true)) out(['error'=>'Bad entry'],400);
 $s=settings(); record_obs($s,$a,$why);
 put('gate',json_encode(['state'=>$a,'reason'=>$why,'at'=>time(),'name'=>$name]));
+audit($name,'Reported gate '.$a);
 out(['ok'=>true]);

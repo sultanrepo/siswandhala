@@ -18,7 +18,7 @@
   if(panel){
     const box=s=>panel.querySelector(s)?.closest('section,form');
     const groups={gate:[box('[data-o]'),box('[data-a]'),box('#apion')],list:[box('#trains'),box('#reports')],
-      setup:[box('#settings')||document.getElementById('settings'),box('a[href*="export"]'),document.getElementById('password'),document.getElementById('logout')]};
+      setup:[box('#daily'),box('#audit'),box('#settings')||document.getElementById('settings'),box('a[href*="export"]'),document.getElementById('password'),document.getElementById('logout')]};
     for(const [id,items] of Object.entries(groups)){
       const p=document.createElement('div');p.className='pane';p.append(...items.filter(Boolean));panel.append(p);panes[id]=p}
     // The old shortcut cards are now in the bottom menu
@@ -33,5 +33,5 @@
 
   // Messages show as a short pop-up above the menu
   const msg=document.getElementById('msg');let timer;
-  if(msg)new MutationObserver(()=>{clearTimeout(timer);if(msg.textContent)timer=setTimeout(()=>msg.textContent='',4000)}).observe(msg,{childList:true});
+  if(msg)new MutationObserver(()=>{clearTimeout(timer);if(/^(Done|Saved)/.test(msg.textContent))timer=setTimeout(()=>msg.textContent='',4000)}).observe(msg,{childList:true});
 })();

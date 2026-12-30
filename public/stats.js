@@ -6,10 +6,13 @@ function card(title,head,rows){
   [head,...rows].forEach((r,i)=>{const tr=t.insertRow();r.forEach(v=>{const x=document.createElement(i?'td':'th');x.textContent=v;tr.append(x)})});
   w.append(t);c.append(h,w);$('#out').append(c);return t;
 }
+let seen='';
 async function load(){
-  const r=await fetch('../api/stats.php?date='+$('#date').value),d=await r.json();
+  let r,d;try{r=await fetch('../api/stats.php?date='+$('#date').value);d=await r.json()}catch(e){$('#online').textContent='No connection';return}
   if(!r.ok){$('#online').textContent=d.error||'Could not load';return}
-  $('#online').textContent=`${d.online} on the site now`;$('#out').replaceChildren();
+  $('#online').textContent=`${d.online} on the site now`;
+  const sig=JSON.stringify({...d,online:0});if(sig===seen)return;seen=sig;const y=scrollY;setTimeout(()=>scrollTo(0,y));
+  $('#out').replaceChildren();
   const head=['','Visits','Devices','Avg time','Total time'],line=(l,x)=>[l,x.visits,x.people,time(x.avg_sec),time(x.total_sec)];
   card('Summary',head,Object.entries(d.cards).map(([l,x])=>line(l,x)));
   for(const k of ['Each hour','Last 30 days','Weekly','Monthly','Phone or computer','Language','Came from']){

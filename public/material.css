@@ -1,6 +1,5 @@
-@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;700;800&family=Noto+Sans+Devanagari:wght@500;700;800&display=swap');
 :root{--ink:#1c1b33;--bg:#f5f3ff;--primary:#5b3df5;--pink:#e0338a;--red:#c62839;--green:#00796b;--amber:#ffb300;--grey:#5d5b74;--shadow:0 1px 3px #2a176314,0 8px 24px #2a176312}
-body{font-family:'Plus Jakarta Sans','Noto Sans Devanagari',system-ui,sans-serif;background:var(--bg)}
+body{font-family:system-ui,'Noto Sans Devanagari',sans-serif;background:var(--bg)}
 header{background:linear-gradient(120deg,#3f22d6,#7b35e8 55%,#e0338a);border:0;border-radius:0 0 32px 32px;padding-bottom:4.5rem}
 .names p{color:#fff}.live{background:#ffffff2e}
 .card{border-radius:24px;box-shadow:var(--shadow);padding:1.25rem}

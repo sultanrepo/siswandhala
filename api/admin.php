@@ -23,7 +23,9 @@ $keys=['grace','fast_refresh','alt_route','emergency','api_on','name','api_url',
 if($a==='data'){
   $s=settings(); $trains=schedule($s);
   out(['status'=>status($s),'settings'=>array_intersect_key($s,array_flip($keys)),'has_key'=>$s['api_key']!=='','error'=>$s['api_error'],
-    'trains'=>$trains,'reports'=>q('SELECT status,created_at FROM reports ORDER BY id DESC LIMIT 10')->fetchAll()]);
+    'trains'=>$trains,'reports'=>q('SELECT id,status,created_at FROM reports ORDER BY id DESC LIMIT 10')->fetchAll(),
+    'age'=>$s['fetched']?time()-$s['fetched']:null,'audit'=>json_decode($s['audit']??'',true) ?: [],
+    'daily'=>q("SELECT DATE(at) d,ROUND(100*AVG(actual=IF(predicted='closed','closed','open'))) pct,COUNT(*) n FROM observations WHERE at>NOW()-INTERVAL 14 DAY AND reason<>'user' AND predicted IN ('open','soon','closed') GROUP BY DATE(at) ORDER BY d DESC")->fetchAll()]);
 }
 if($a==='export'){
   $t=$_GET['table']??'';
@@ -45,12 +47,15 @@ elseif($a==='fetch'){ $s=settings(); if($s['api_on']!=='1') out(['error'=>'API c
 elseif($a==='direction'){
   if(in_array($in['dir']??'',['E','W','NONE','ANY'],true)) q('REPLACE INTO directions VALUES (?,?)',[$in['no']??'',$in['dir']]);
 }
-elseif($a==='override'){ put('override',in_array($in['state']??'',['open','closed'],true)?$in['state']:''); put('override_until',time()+600); }
+elseif($a==='override'){ put('override',in_array($in['state']??'',['open','closed'],true)?$in['state']:''); put('override_until',time()+600); audit('admin','Gate set: '.(($in['state']??'')?:'automatic')); }
 elseif($a==='observe'){
   if(!in_array($in['actual']??'',['open','closed'],true) || !in_array($in['reason']??'',['passenger','goods','engine','maintenance','other'],true)) out(['error'=>'Bad entry'],400);
   $s=settings(); record_obs($s,$in['actual'],$in['reason']);
 }
 elseif($a==='clear_reports') q('DELETE FROM reports');
+elseif($a==='block'){ $ip=q('SELECT ip FROM reports WHERE id=?',[(int)($in['id']??0)])->fetchColumn();
+  if($ip){ $b=json_decode(settings()['blocked']??'',true) ?: []; $b[]=$ip; put('blocked',json_encode(array_values(array_unique($b)))); q('DELETE FROM reports WHERE ip=?',[$ip]); audit('admin','Blocked a reporter'); } }
+elseif($a==='unblock'){ put('blocked','[]'); audit('admin','Unblocked all'); }
 elseif($a==='password'){
   if(strlen($in['password']??'')<8) out(['error'=>'Use 8+ characters'],400);
   q('UPDATE admins SET password=? WHERE id=?',[password_hash($in['password'],PASSWORD_DEFAULT),$_SESSION['id']]);

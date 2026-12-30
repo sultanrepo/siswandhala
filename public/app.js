@@ -14,7 +14,7 @@ function tick(){
   $('#tlabel').textContent={opens:T('Gate likely opens in','फाटक खुलने में अनुमानित समय'),closes:T('Gate likely closes in','फाटक बंद होने में अनुमानित समय'),forced:T('This status is set for','यह स्थिति लागू रहेगी')}[t.mode]||(data.state==='closed'?T('Opening time not known','खुलने का समय पता नहीं'):T('No closing expected soon','अभी बंद होने की संभावना नहीं'));
   const h=Math.floor(left/3600),m=Math.floor(left/60)%60,s=String(left%60).padStart(2,'0');
   $('#count').textContent=t.mode?(h?`${h}:${String(m).padStart(2,'0')}:${s}`:`${String(m).padStart(2,'0')}:${s}`):'';
-  $('#tat').textContent=t.mode?'at '+clock(t.at):'';
+  $('#tat').textContent=t.mode?T('at '+clock(t.at),clock(t.at)+' पर'):'';
   if(data.state==='unsure'){
     $('#tlabel').textContent=T('A delayed train has not reached the gate','एक लेट ट्रेन अभी फाटक तक नहीं पहुँची');$('#count').textContent='';
     $('#tat').textContent=T(`${t.held} may be halted. The gate could be open or closed, so check before you go. If you are there, please report it.`,`${t.held} रास्ते में रुकी हो सकती है। फाटक खुला या बंद हो सकता है, निकलने से पहले पता करें। वहाँ हों तो रिपोर्ट करें।`);
@@ -87,26 +87,56 @@ function trainItem(t){
   item.append(info,when);return item;
 }
 function row(a,b,c){const r=document.createElement('div');r.className='row';const d=document.createElement('div'),s=document.createElement('small'),x=document.createElement('b');d.textContent=a;s.textContent=b;x.textContent=c;d.append(s);r.append(d,x);return r}
-async function load(){
-  try{
-    const res=await fetch(API),d=await res.json(); if(!res.ok)throw 0;
-    data=d;offset=d.now-Math.floor(Date.now()/1000);tick();
-    $('#updated').textContent=d.updated?'Train data updated at '+clock(d.updated):'';
-    $('#sign').dataset.state=d.state;
-    $('#title').textContent={open:T('Likely open','खुला होने का अनुमान'),closed:T('Likely closed','बंद होने का अनुमान'),soon:T('Closing soon','जल्द बंद होगा'),unknown:T('No information','जानकारी नहीं'),unsure:T('Not sure','पक्का नहीं')}[d.state];
-    $('#detail').textContent=T('Based on '+d.source,'');extras(d);
-    $('#list').replaceChildren(...d.next.map(trainItem));
-    if(!d.next.length)$('#list').textContent='No trains to show.';
-    $('#sponsor').textContent=d.sponsor;$('#sponsor').hidden=!d.sponsor;
-    if(on&&d.state==='soon'&&last!=='soon')notify('Gate closing soon','It is likely to close within 5 minutes.');
-    last=d.state;
-  }catch(e){data=null;$('#timer').hidden=true;$('#sign').dataset.state='unknown';$('#title').textContent='Cannot connect';let l;try{l=JSON.parse(localStorage.last)}catch(x){}$('#detail').textContent=l?T(`Old status: ${l.title}, at ${clock(l.at)}`,`पुरानी स्थिति: ${l.title}, ${clock(l.at)}`):T('Check your internet.','इंटरनेट जाँचें।')}
+let busy=false,okAt=0,wantOpen=false;
+const TITLE={open:['Likely open','खुला होने का अनुमान'],closed:['Likely closed','बंद होने का अनुमान'],soon:['Closing soon','जल्द बंद होगा'],unknown:['No information','जानकारी नहीं'],unsure:['Not sure','पक्का नहीं']};
+function render(d,old){
+  data=d;offset=old?0:d.now-Math.floor(Date.now()/1000);
+  const title=T(...TITLE[d.state]);
+  $('#updated').textContent=d.updated?T('Train data updated at ','ट्रेन जानकारी का समय ')+clock(d.updated):'';
+  $('#sign').dataset.state=old?'unknown':d.state;
+  $('#title').textContent=old?T('Old: ','पुरानी: ')+title:title;
+  $('#detail').textContent=old?T(`Saved at ${clock(d.now)}. Updating…`,`${clock(d.now)} की जानकारी। अपडेट हो रही है…`):T('Based on '+d.source,'');
+  $('#list').replaceChildren(...d.next.map(trainItem));
+  if(!d.next.length)$('#list').textContent=T('No trains to show.','कोई ट्रेन नहीं।');
+  if(old){data=null;$('#timer').hidden=true;return}
+  extras(d);tick();
+  $('#sponsor').textContent=d.sponsor;$('#sponsor').hidden=!d.sponsor;
+  $('[data-f]').closest('section').hidden=!['open','closed','soon'].includes(d.state);
+  $('#whenopen').hidden=d.state!=='closed';
+  if(on&&last&&last!==d.state){
+    if(d.state==='soon')notify(T('Gate closing soon','फाटक जल्द बंद होगा'),T('Likely within 5 minutes.','लगभग 5 मिनट में।'));
+    else if(d.state==='closed'&&last!=='soon')notify(T('Gate likely closed','फाटक बंद होने का अनुमान'),'Siswan Dhala');
+  }
+  if(wantOpen&&d.state==='open'){wantOpen=false;notify(T('Gate likely open','फाटक खुलने का अनुमान'),'Siswan Dhala')}
+  last=d.state;
 }
+async function load(){
+  if(busy)return;busy=true;const c=new AbortController(),timer=setTimeout(()=>c.abort(),15000);
+  try{
+    const res=await fetch(API,{signal:c.signal});if(!res.ok)throw 0;const d=await res.json();
+    okAt=Date.now();try{localStorage.snap=JSON.stringify(d)}catch(e){}
+    render(d);
+  }catch(e){
+    // Keep the last good status for two minutes before calling it old
+    if(Date.now()-okAt>120000){
+      if(!cached()){data=null;$('#timer').hidden=true;$('#sign').dataset.state='unknown';$('#title').textContent=T('Cannot connect','कनेक्ट नहीं हो रहा')}
+      $('#detail').textContent=T('No connection. Check your internet.','कनेक्शन नहीं है। इंटरनेट जाँचें।');
+    }
+  }finally{clearTimeout(timer);busy=false}
+}
+function cached(){
+  try{const d=JSON.parse(localStorage.snap);if(Date.now()/1000-d.now>1800)return false;render(d,true);return true}catch(e){return false}
+}
+addEventListener('DOMContentLoaded',()=>{if(!okAt)cached()});
+$('#whenopen').onclick=async()=>{
+  try{await navigator.serviceWorker.register('sw.js');wantOpen=await Notification.requestPermission()==='granted'}catch(e){}
+  $('#whenopen').textContent=wantOpen?T('Will tell you. Keep this page open.','बताएँगे। यह पेज खुला रखें।'):T('Alerts not available','अलर्ट उपलब्ध नहीं');
+};
 document.querySelectorAll('[data-r]').forEach(b=>b.onclick=async()=>{
   try{const r=await fetch(API,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({status:b.dataset.r,device})}),d=await r.json();
-  $('#msg').textContent=r.ok?'Report sent. Thank you.':d.error;load()}catch(e){$('#msg').textContent='Could not send. Try again.'}});
+  $('#msg').textContent=r.ok?T('Report sent. Thank you.','रिपोर्ट भेज दी। धन्यवाद।'):T(d.error,'रिपोर्ट नहीं भेजी गई। थोड़ी देर बाद कोशिश करें।');load()}catch(e){$('#msg').textContent=T('Could not send. Try again.','नहीं भेजी गई। फिर कोशिश करें।')}});
 $('#alerts').onclick=async()=>{
   try{await navigator.serviceWorker.register('sw.js');on=await Notification.requestPermission()==='granted'}catch(e){on=false}
-  $('#alerts').textContent=on?'Alerts on while this page is open':'Alerts not available';
+  $('#alerts').textContent=on?T('Alerts on while this page is open','पेज खुला रहने तक अलर्ट चालू'):T('Alerts not available','अलर्ट उपलब्ध नहीं');
 };
 setTimeout(load);setInterval(load,20000);setInterval(tick,1000);
