@@ -7,6 +7,14 @@ const notify=async(t,body)=>(await navigator.serviceWorker.ready).showNotificati
 let data=null,offset=0,reloaded=0;
 const clock=t=>new Date(t*1000).toLocaleTimeString('en-IN',{hour:'numeric',minute:'2-digit',timeZone:'Asia/Kolkata'});
 let seen=null,moved='';
+// A headline, the train, then short steps instead of one long sentence
+function holdCard(head,no,name,steps,current){
+  const el=(tag,cls,text)=>{const e=document.createElement(tag);e.className=cls;if(text!==undefined)e.textContent=text;return e};
+  const who=el('span','who'),list=el('span','steps');
+  who.append(el('span','trno',no),el('b','',name));
+  steps.forEach((s,i)=>list.append(el('span',i<current?'done':i===current?'now':'',s)));
+  $('#tat').replaceChildren(el('strong','',head),who,list);
+}
 function tick(){
   if(!data)return;
   const t=data.timer,now=Math.floor(Date.now()/1000)+offset,left=Math.max(0,t.at-now);
@@ -17,7 +25,9 @@ function tick(){
   $('#tat').textContent=t.mode?T('at '+clock(t.at),clock(t.at)+' पर'):'';
   if(data.state==='unsure'){
     $('#tlabel').textContent=T('A delayed train has not reached the gate','एक लेट ट्रेन अभी फाटक तक नहीं पहुँची');$('#count').textContent='';
-    $('#tat').textContent=T(`${t.held} may be halted. The gate could be open or closed, so check before you go. If you are there, please report it.`,`${t.held} रास्ते में रुकी हो सकती है। फाटक खुला या बंद हो सकता है, निकलने से पहले पता करें। वहाँ हों तो रिपोर्ट करें।`);
+    const [no,...name]=t.held.split(' ');
+    holdCard(T('This train may be halted','यह ट्रेन रास्ते में रुकी हो सकती है'),no,name.join(' '),
+      [T('Gate may be open or closed','फाटक खुला या बंद हो सकता है'),T('Check before you go','निकलने से पहले पता करें'),T('At the gate? Please report it','फाटक पर हैं? रिपोर्ट करें')],-1);
   }
   if(t.where){
     const p=t.where;
@@ -33,7 +43,8 @@ function tick(){
   if(t.mode==='waiting'){
     const w=t.waiter,a=w.wait==='arrive';
     $('#tlabel').textContent=T('Gate still closed','फाटक अभी बंद है');$('#count').textContent='';
-    $('#tat').textContent=T(`Waiting for ${w.no} ${w.name} to ${a?'reach':'leave'} Siwan. The opening time will show after that.`,`${w.no} ${w.name} के सिवान ${a?'पहुँचने':'से निकलने'} का इंतज़ार है। उसके बाद खुलने का समय दिखेगा।`);
+    holdCard(a?T('Waiting for a train to reach Siwan','ट्रेन के सिवान पहुँचने का इंतज़ार'):T('Waiting for a train to leave Siwan','ट्रेन के सिवान से निकलने का इंतज़ार'),w.no,w.name,
+      [T('Gate is closed','फाटक बंद है'),a?T('Train reaches Siwan','ट्रेन सिवान पहुँचेगी'):T('Train leaves Siwan','ट्रेन सिवान से निकलेगी'),T('Opening time appears here','खुलने का समय यहाँ दिखेगा')],1);
   }
   const x=t.train,box=$('#train'),ex=$('#extra');box.replaceChildren();ex.replaceChildren();
   const el=(tag,cls,text)=>{const e=document.createElement(tag);e.className=cls;if(text!==undefined)e.textContent=text;return e};
